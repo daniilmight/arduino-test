@@ -1,7 +1,6 @@
 #include <Wire.h>
-#include <util/atomic.h>
 
-#define EXTRA_BUTTONS 0
+#define EXTRA_BUTTONS 1
 #define ROW1 0
 #define ROW2 1
 #define KEY1 7
@@ -32,7 +31,7 @@ Encoder enc[ENC_COUNT] = {
 };
 const int8_t transition[16] = {0,-1,1,0,1,0,0,-1,-1,0,0,1,0,1,-1,0};
 volatile uint8_t data[DATA_SIZE] = {0,127,127,127,127,0,0};
-volatile bool resetPending = false;
+volatile uint8_t resetRequest = 0;
 
 uint8_t readState(const Encoder &e) {
   return (digitalRead(e.S1) << 1) | digitalRead(e.S2);
@@ -141,7 +140,7 @@ void sendData() {
 // Сброс выполняется в loop, а не в прерывании.
 void receiveData(int count) {
   while (Wire.available()) {
-    if (Wire.read() == 0x01) resetPending = true;
+    if (Wire.read() == 0x01) resetRequest++;
   }
 }
 
@@ -151,11 +150,9 @@ void resetData() {
     enc[i].accumulator = 0;
     enc[i].lastState = readState(enc[i]);
   }
-  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-    data[0] = 0;
-    for (uint8_t i = 1; i <= ENC_COUNT; i++) data[i] = ENC_INIT;
-    for (uint8_t i = 5; i < DATA_SIZE; i++) data[i] = 0;
-  }
+  data[0] = 0;
+  for (uint8_t i = 1; i <= ENC_COUNT; i++) data[i] = ENC_INIT;
+  for (uint8_t i = 5; i < DATA_SIZE; i++) data[i] = 0;
 }
 
 void setup() {
@@ -169,12 +166,12 @@ void setup() {
 }
 
 void loop() {
-  bool reset;
-  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-    reset = resetPending;
-    resetPending = false;
+  static uint8_t lastReset = 0;
+  uint8_t request = resetRequest;
+  if (request != lastReset) {
+    resetData();
+    lastReset = request;
   }
-  if (reset) resetData();
   uint32_t now = millis();
   for (uint8_t i = 0; i < ENC_COUNT; i++) {
     updateEncoder(enc[i]);
