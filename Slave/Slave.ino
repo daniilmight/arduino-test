@@ -1,6 +1,7 @@
 #include <Wire.h>
 
 #define EXTRA_BUTTONS 1
+#define ENABLE_MATRIX_SCAN 0  // временно отключен опрос матрицы
 #define ROW1 0
 #define ROW2 1
 #define KEY1 7
@@ -157,7 +158,7 @@ void resetData() {
 
 void setup() {
   for (uint8_t i = 0; i < ENC_COUNT; i++) initEncoder(enc[i]);
-#if EXTRA_BUTTONS
+#if EXTRA_BUTTONS && ENABLE_MATRIX_SCAN
   initButtons();
 #endif
   Wire.begin(SLAVE_ADDR);
@@ -179,7 +180,7 @@ void loop() {
     uint8_t event = updateKey(enc[i].key, digitalRead(enc[i].KEY) == LOW, now);
     if (event) data[4 + event] ^= (1 << i);
   }
-#if EXTRA_BUTTONS
+#if EXTRA_BUTTONS && ENABLE_MATRIX_SCAN
   updateButtons();
 #endif
 }
