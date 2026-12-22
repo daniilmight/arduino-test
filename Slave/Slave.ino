@@ -1,6 +1,7 @@
 #include <Wire.h>
 
 #define EXTRA_BUTTONS 1
+#define TEST_STATIC_PACKET 1  // тест I2C без обработки энкодеров
 #define ENABLE_MATRIX_SCAN 0  // временно отключен опрос матрицы
 #define ROW1 0
 #define ROW2 1
@@ -167,6 +168,9 @@ void setup() {
 }
 
 void loop() {
+#if TEST_STATIC_PACKET
+  return;
+#endif
   static uint8_t lastReset = 0;
   uint8_t request = resetRequest;
   if (request != lastReset) {
