@@ -1,6 +1,7 @@
 #include <Wire.h>
 
 #define EXTRA_BUTTONS 1
+#define TRACE_I2C 1  // метка перед запросом I2C
 constexpr uint8_t SLAVE_ADDR = 0x10;
 constexpr uint8_t DATA_SIZE = EXTRA_BUTTONS ? 9 : 7;
 constexpr uint8_t ENC_INIT = 127;
@@ -31,6 +32,10 @@ void loop() {
     }
   }
 
+#if TRACE_I2C
+  Serial.print("> ");
+  Serial.flush();
+#endif
   uint8_t count = Wire.requestFrom(SLAVE_ADDR, DATA_SIZE);
   uint8_t received = 0;
 
