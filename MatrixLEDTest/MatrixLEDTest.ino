@@ -1,5 +1,4 @@
-#define KEY_A 0
-#define KEY_B 1
+#define ROW 1
 #define COL1 7
 #define COL2 8
 #define LED 13
@@ -9,18 +8,15 @@ void setup() {
   UCSR0B = 0;
 #endif
 
-  pinMode(KEY_A, INPUT_PULLUP);
-  pinMode(KEY_B, INPUT_PULLUP);
-
-  pinMode(COL1, INPUT);
-  digitalWrite(COL1, LOW);
-
-  pinMode(COL2, INPUT);
-  digitalWrite(COL2, LOW);
-
-  // D9 исключён из опроса
+  // D0 и D9 не используются
+  pinMode(0, INPUT);
   pinMode(9, INPUT);
-  digitalWrite(9, LOW);
+
+  pinMode(ROW, INPUT);
+  digitalWrite(ROW, LOW);
+
+  pinMode(COL1, INPUT_PULLUP);
+  pinMode(COL2, INPUT_PULLUP);
 
   digitalWrite(LED, HIGH);
   pinMode(LED, OUTPUT);
@@ -28,23 +24,15 @@ void setup() {
   digitalWrite(LED, LOW);
 }
 
-bool readPair(uint8_t pin) {
-  digitalWrite(pin, LOW);
-  pinMode(pin, OUTPUT);
-  delay(10);
-
-  bool pressed = (digitalRead(KEY_A) == LOW) ||
-                 (digitalRead(KEY_B) == LOW);
-
-  pinMode(pin, INPUT);
-  delay(10);
-
-  return pressed;
-}
-
 void loop() {
-  bool pressed1 = readPair(COL1);
-  bool pressed2 = readPair(COL2);
+  // Опрос только кнопок 2 и 4
+  pinMode(ROW, OUTPUT);
+  delay(10);
 
-  digitalWrite(LED, (pressed1 || pressed2) ? HIGH : LOW);
+  bool pressed = (digitalRead(COL1) == LOW) ||
+                 (digitalRead(COL2) == LOW);
+
+  pinMode(ROW, INPUT);
+  digitalWrite(LED, pressed ? HIGH : LOW);
+  delay(10);
 }
