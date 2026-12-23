@@ -1,4 +1,3 @@
-#define ROW 1
 #define COL1 7
 #define COL2 8
 #define COL3 9
@@ -9,37 +8,39 @@ void setup() {
   UCSR0B = 0;
 #endif
 
-  // Три коротких вспышки только при запуске
-  digitalWrite(LED, LOW);
-  pinMode(LED, OUTPUT);
-
-  for (uint8_t i = 0; i < 3; i++) {
-    digitalWrite(LED, HIGH);
-    delay(100);
-    digitalWrite(LED, LOW);
-    delay(100);
-  }
-  delay(500);
-
-  // D0 оставляем входом
   pinMode(0, INPUT);
+  pinMode(1, INPUT);
 
   pinMode(COL1, INPUT_PULLUP);
   pinMode(COL2, INPUT_PULLUP);
   pinMode(COL3, INPUT_PULLUP);
 
-  // D1 постоянно удерживает строку в LOW
-  digitalWrite(ROW, LOW);
-  pinMode(ROW, OUTPUT);
-  delay(100); // установление напряжений
+  digitalWrite(LED, LOW);
+  pinMode(LED, OUTPUT);
+  delay(500);
 }
 
 void loop() {
-  // Проверка кнопок 2, 4 и 6
-  bool pressed = (digitalRead(COL1) == LOW) ||
-                 (digitalRead(COL2) == LOW) ||
-                 (digitalRead(COL3) == LOW);
+  // D7 = 1, D8 = 2, D9 = 4
+  uint8_t state = 0;
 
-  digitalWrite(LED, pressed ? HIGH : LOW);
-  delay(10);
+  if (digitalRead(COL1) == LOW) state |= 1;
+  if (digitalRead(COL2) == LOW) state |= 2;
+  if (digitalRead(COL3) == LOW) state |= 4;
+
+  // Длинная вспышка — начало сообщения
+  digitalWrite(LED, HIGH);
+  delay(700);
+  digitalWrite(LED, LOW);
+  delay(500);
+
+  // Число коротких вспышек равно битовой маске
+  for (uint8_t i = 0; i < state; i++) {
+    digitalWrite(LED, HIGH);
+    delay(150);
+    digitalWrite(LED, LOW);
+    delay(250);
+  }
+
+  delay(2000);
 }
