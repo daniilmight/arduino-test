@@ -1,4 +1,5 @@
-#define ROW 0
+#define ROW1 0
+#define ROW2 1
 #define COL1 7
 #define COL2 8
 #define LED 13
@@ -8,12 +9,14 @@ void setup() {
   UCSR0B = 0;
 #endif
 
-  // D1 и D9 не используются
-  pinMode(1, INPUT);
+  // D9 исключён
   pinMode(9, INPUT);
 
-  pinMode(ROW, INPUT);
-  digitalWrite(ROW, LOW);
+  pinMode(ROW1, INPUT);
+  digitalWrite(ROW1, LOW);
+
+  pinMode(ROW2, INPUT);
+  digitalWrite(ROW2, LOW);
 
   pinMode(COL1, INPUT_PULLUP);
   pinMode(COL2, INPUT_PULLUP);
@@ -24,15 +27,22 @@ void setup() {
   digitalWrite(LED, LOW);
 }
 
-void loop() {
-  // Опрос только кнопок 1 и 3
-  pinMode(ROW, OUTPUT);
+bool readRow(uint8_t row) {
+  pinMode(row, OUTPUT);
   delay(10);
 
   bool pressed = (digitalRead(COL1) == LOW) ||
                  (digitalRead(COL2) == LOW);
 
-  pinMode(ROW, INPUT);
-  digitalWrite(LED, pressed ? HIGH : LOW);
+  pinMode(row, INPUT);
   delay(10);
+
+  return pressed;
+}
+
+void loop() {
+  bool pressed1 = readRow(ROW1);
+  bool pressed2 = readRow(ROW2);
+
+  digitalWrite(LED, (pressed1 || pressed2) ? HIGH : LOW);
 }
