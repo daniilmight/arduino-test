@@ -1,6 +1,7 @@
+#define KEY_A 0
+#define KEY_B 1
 #define COL1 7
 #define COL2 8
-#define COL3 9
 #define LED 13
 
 void setup() {
@@ -8,39 +9,42 @@ void setup() {
   UCSR0B = 0;
 #endif
 
-  pinMode(0, INPUT);
-  pinMode(1, INPUT);
+  pinMode(KEY_A, INPUT_PULLUP);
+  pinMode(KEY_B, INPUT_PULLUP);
 
-  pinMode(COL1, INPUT_PULLUP);
-  pinMode(COL2, INPUT_PULLUP);
-  pinMode(COL3, INPUT_PULLUP);
+  pinMode(COL1, INPUT);
+  digitalWrite(COL1, LOW);
 
-  digitalWrite(LED, LOW);
+  pinMode(COL2, INPUT);
+  digitalWrite(COL2, LOW);
+
+  // D9 исключён из опроса
+  pinMode(9, INPUT);
+  digitalWrite(9, LOW);
+
+  digitalWrite(LED, HIGH);
   pinMode(LED, OUTPUT);
-  delay(500);
+  delay(1000);
+  digitalWrite(LED, LOW);
+}
+
+bool readPair(uint8_t pin) {
+  digitalWrite(pin, LOW);
+  pinMode(pin, OUTPUT);
+  delay(10);
+
+  bool pressed = (digitalRead(KEY_A) == LOW) ||
+                 (digitalRead(KEY_B) == LOW);
+
+  pinMode(pin, INPUT);
+  delay(10);
+
+  return pressed;
 }
 
 void loop() {
-  // D7 = 1, D8 = 2, D9 = 4
-  uint8_t state = 0;
+  bool pressed1 = readPair(COL1);
+  bool pressed2 = readPair(COL2);
 
-  if (digitalRead(COL1) == LOW) state |= 1;
-  if (digitalRead(COL2) == LOW) state |= 2;
-  if (digitalRead(COL3) == LOW) state |= 4;
-
-  // Длинная вспышка — начало сообщения
-  digitalWrite(LED, HIGH);
-  delay(700);
-  digitalWrite(LED, LOW);
-  delay(500);
-
-  // Число коротких вспышек равно битовой маске
-  for (uint8_t i = 0; i < state; i++) {
-    digitalWrite(LED, HIGH);
-    delay(150);
-    digitalWrite(LED, LOW);
-    delay(250);
-  }
-
-  delay(2000);
+  digitalWrite(LED, (pressed1 || pressed2) ? HIGH : LOW);
 }
