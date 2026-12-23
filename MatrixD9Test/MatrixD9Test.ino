@@ -1,24 +1,18 @@
-#define ROW1 0
-#define ROW2 1
-#define COL  9
-#define LED  13
+#define KEY5 0
+#define KEY6 1
+#define LED 13
 
 void setup() {
 #if defined(UCSR0B)
   UCSR0B = 0;
 #endif
 
-  // D7 и D8 не используются
+  // Все линии панели только входы
+  pinMode(KEY5, INPUT_PULLUP);
+  pinMode(KEY6, INPUT_PULLUP);
   pinMode(7, INPUT);
   pinMode(8, INPUT);
-
-  pinMode(ROW1, INPUT);
-  digitalWrite(ROW1, LOW);
-
-  pinMode(ROW2, INPUT);
-  digitalWrite(ROW2, LOW);
-
-  pinMode(COL, INPUT_PULLUP);
+  pinMode(9, INPUT);
 
   digitalWrite(LED, HIGH);
   pinMode(LED, OUTPUT);
@@ -26,21 +20,11 @@ void setup() {
   digitalWrite(LED, LOW);
 }
 
-bool readRow(uint8_t row) {
-  pinMode(row, OUTPUT);
-  delay(10);
-
-  bool pressed = (digitalRead(COL) == LOW);
-
-  pinMode(row, INPUT);
-  delay(10);
-
-  return pressed;
-}
-
 void loop() {
-  bool pressed5 = readRow(ROW1);
-  bool pressed6 = readRow(ROW2);
+  // D9 предположительно находится в LOW
+  bool pressed5 = digitalRead(KEY5) == LOW;
+  bool pressed6 = digitalRead(KEY6) == LOW;
 
   digitalWrite(LED, (pressed5 || pressed6) ? HIGH : LOW);
+  delay(10);
 }
