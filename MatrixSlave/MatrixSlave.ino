@@ -23,6 +23,7 @@ struct Button {
 Button keys[6];
 volatile uint8_t data[DATA_SIZE] = {0, 0, 0};
 volatile uint8_t resetRequest = 0;
+volatile uint8_t scanRequest = 0;
 
 // Настройка входов и управляющих выводов
 void initButtons() {
@@ -126,11 +127,14 @@ void sendData() {
   Wire.write(txData, sizeof(txData));
 }
 
-// Приём команды сброса
+// Приём команды от мастера
 void receiveData(int count) {
   while (Wire.available()) {
-    if (Wire.read() == 0x01)
+    uint8_t cmd = Wire.read();
+    if (cmd == 0x01)
       resetRequest++;
+    else if (cmd == 0x02)
+      scanRequest++;
   }
 }
 
@@ -155,6 +159,15 @@ void loop() {
     data[2] = 0;
     lastReset = request;
   }
+
+  // Опрос выполняется только по отдельной команде
+  static uint8_t lastScan = 0;
+  uint8_t scan = scanRequest;
+  if (scan == lastScan)
+    return;
+
+  lastScan = scan;
+  delay(2); // дождаться завершения обмена I2C
 
   uint8_t state = readButtons();
   data[0] = state;
