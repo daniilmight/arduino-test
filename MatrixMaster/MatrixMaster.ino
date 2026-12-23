@@ -39,6 +39,25 @@ bool requestData() {
   return true;
 }
 
+// Команда на однократный опрос матрицы
+bool scanSlave() {
+  Serial.print("s ");
+  Serial.flush();
+
+  Wire.beginTransmission(SLAVE_ADDR);
+  Wire.write((uint8_t)0x02);
+
+  uint8_t error = Wire.endTransmission();
+  if (error != 0) {
+    Serial.print("ошибка команды: ");
+    Serial.println(error);
+    return false;
+  }
+
+  delay(30); // опрос должен закончиться до чтения пакета
+  return true;
+}
+
 void resetSlave() {
   Wire.beginTransmission(SLAVE_ADDR);
   Wire.write((uint8_t)0x01);
@@ -65,8 +84,8 @@ void loop() {
   if (Serial.available() && Serial.read() == 'r')
     resetSlave();
 
-  if (requestData())
+  if (scanSlave() && requestData())
     printData();
 
-  delay(100);
+  delay(10);
 }
