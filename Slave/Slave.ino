@@ -1,8 +1,9 @@
 #include <Wire.h>
 
 #define EXTRA_BUTTONS 1
-#define TEST_STATIC_PACKET 1  // тест I2C без обработки энкодеров
-#define ENABLE_MATRIX_SCAN 0  // временно отключен опрос матрицы
+#define TEST_STATIC_PACKET 0
+#define MATRIX_ONLY 1        // опрос только шести кнопок
+#define ENABLE_MATRIX_SCAN 1
 #define ROW1 0
 #define ROW2 1
 #define KEY1 7
@@ -98,6 +99,9 @@ void updateEncoder(Encoder &e) {
 #if EXTRA_BUTTONS
 KeyState buttons[6];
 void initButtons() {
+#if defined(UCSR0B)
+  UCSR0B = 0;  // отключение аппаратного USART
+#endif
   pinMode(ROW1, INPUT); digitalWrite(ROW1, LOW);
   pinMode(ROW2, INPUT); digitalWrite(ROW2, LOW);
   pinMode(KEY1, INPUT_PULLUP);
@@ -107,12 +111,12 @@ void initButtons() {
 }
 uint8_t readButtons() {
   uint8_t state = 0;
-  pinMode(ROW1, OUTPUT); delayMicroseconds(10);
+  pinMode(ROW1, OUTPUT); delayMicroseconds(200);
   if (!digitalRead(KEY1)) state |= 1 << 0;
   if (!digitalRead(KEY2)) state |= 1 << 1;
   if (!digitalRead(KEY3)) state |= 1 << 2;
   pinMode(ROW1, INPUT);
-  pinMode(ROW2, OUTPUT); delayMicroseconds(10);
+  pinMode(ROW2, OUTPUT); delayMicroseconds(200);
   if (!digitalRead(KEY1)) state |= 1 << 3;
   if (!digitalRead(KEY2)) state |= 1 << 4;
   if (!digitalRead(KEY3)) state |= 1 << 5;
@@ -125,6 +129,9 @@ void updateButtons() {
   if (now - lastScan < 5) return;
   lastScan = now;
   uint8_t state = readButtons();
+#if MATRIX_ONLY
+  data[0] = state;  // текущее состояние для отладки
+#endif
   for (uint8_t i = 0; i < 6; i++) {
     uint8_t event = updateKey(buttons[i], (state & (1 << i)) != 0, now);
     if (event) data[6 + event] ^= (1 << i);
@@ -147,18 +154,22 @@ void receiveData(int count) {
 }
 
 void resetData() {
+#if !MATRIX_ONLY
   for (uint8_t i = 0; i < ENC_COUNT; i++) {
     enc[i].value = ENC_INIT;
     enc[i].accumulator = 0;
     enc[i].lastState = readState(enc[i]);
   }
+#endif
   data[0] = 0;
   for (uint8_t i = 1; i <= ENC_COUNT; i++) data[i] = ENC_INIT;
   for (uint8_t i = 5; i < DATA_SIZE; i++) data[i] = 0;
 }
 
 void setup() {
+#if !MATRIX_ONLY
   for (uint8_t i = 0; i < ENC_COUNT; i++) initEncoder(enc[i]);
+#endif
 #if EXTRA_BUTTONS && ENABLE_MATRIX_SCAN
   initButtons();
 #endif
@@ -177,6 +188,7 @@ void loop() {
     resetData();
     lastReset = request;
   }
+#if !MATRIX_ONLY
   uint32_t now = millis();
   for (uint8_t i = 0; i < ENC_COUNT; i++) {
     updateEncoder(enc[i]);
@@ -184,6 +196,7 @@ void loop() {
     uint8_t event = updateKey(enc[i].key, digitalRead(enc[i].KEY) == LOW, now);
     if (event) data[4 + event] ^= (1 << i);
   }
+#endif
 #if EXTRA_BUTTONS && ENABLE_MATRIX_SCAN
   updateButtons();
 #endif
