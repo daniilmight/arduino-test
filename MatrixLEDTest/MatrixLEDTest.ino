@@ -1,4 +1,4 @@
-#define ROW 1
+#define ROW 0
 #define COL1 7
 #define COL2 8
 #define LED 13
@@ -8,8 +8,8 @@ void setup() {
   UCSR0B = 0;
 #endif
 
-  // D0 и D9 не используются
-  pinMode(0, INPUT);
+  // D1 и D9 не используются
+  pinMode(1, INPUT);
   pinMode(9, INPUT);
 
   pinMode(ROW, INPUT);
@@ -25,7 +25,7 @@ void setup() {
 }
 
 void loop() {
-  // Опрос только кнопок 2 и 4
+  // Опрос только кнопок 1 и 3
   pinMode(ROW, OUTPUT);
   delay(10);
 
