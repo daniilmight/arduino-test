@@ -1,6 +1,7 @@
 #include <Wire.h>
 
 #define EXTRA_BUTTONS 1
+#define MATRIX_ONLY 1        // вывод только шести кнопок
 #define TRACE_I2C 1  // метка перед запросом I2C
 constexpr uint8_t SLAVE_ADDR = 0x10;
 constexpr uint8_t DATA_SIZE = EXTRA_BUTTONS ? 9 : 7;
@@ -51,6 +52,13 @@ void loop() {
     Serial.print("/");
     Serial.print(DATA_SIZE);
   } else {
+#if MATRIX_ONLY
+    printBits(data[0]);
+    Serial.print(" | ");
+    printBits(data[7]);
+    Serial.print(" | ");
+    printBits(data[8]);
+#else
     for (uint8_t i = 1; i <= 4; i++) {
       Serial.print((int16_t)data[i] - ENC_INIT);
       Serial.print(' ');
@@ -60,6 +68,7 @@ void loop() {
       printBits(data[i]);
       Serial.print(' ');
     }
+#endif
   }
 #if defined(WIRE_HAS_TIMEOUT)
   if (Wire.getWireTimeoutFlag()) {
