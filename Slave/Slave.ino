@@ -12,7 +12,7 @@ struct Encoder {
   uint8_t S1, S2, KEY;
   uint8_t value, lastState;
   int8_t accumulator;
-  bool keyState, lastKeyState, longPress;
+  bool keyState, lastKeyState, longPress, keyReady;
   uint32_t keyTimer, pressTimer;
 };
 
@@ -44,6 +44,7 @@ void initEncoder(uint8_t i) {
   e.keyState = digitalRead(e.KEY) == LOW;
   e.lastKeyState = e.keyState;
   e.longPress = false;
+  e.keyReady = false;
   e.keyTimer = millis();
   e.pressTimer = e.keyTimer;
 }
@@ -85,6 +86,16 @@ void updateKey(uint8_t i) {
   if (state != e.lastKeyState) {
     e.lastKeyState = state;
     e.keyTimer = now;
+  }
+
+  // При запуске ждём устойчивого отпускания кнопки
+  if (!e.keyReady) {
+    if (!state && now - e.keyTimer >= KEY_DEBOUNCE) {
+      e.keyState = false;
+      e.longPress = false;
+      e.keyReady = true;
+    }
+    return;
   }
 
   // Проверка антидребезга
