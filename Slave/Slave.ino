@@ -4,6 +4,7 @@
 #define TEST_STATIC_PACKET 0
 #define MATRIX_ONLY 1        // опрос только шести кнопок
 #define ENABLE_MATRIX_SCAN 1
+#define MATRIX_ACTIVE_HIGH 1   // 1 - активный HIGH, 0 - активный LOW
 #define ROW1 0
 #define ROW2 1
 #define KEY1 7
@@ -104,23 +105,37 @@ void initButtons() {
 #endif
   pinMode(ROW1, INPUT); digitalWrite(ROW1, LOW);
   pinMode(ROW2, INPUT); digitalWrite(ROW2, LOW);
-  pinMode(KEY1, INPUT_PULLUP);
-  pinMode(KEY2, INPUT_PULLUP);
-  pinMode(KEY3, INPUT_PULLUP);
+  // При активном HIGH нужны внешние подтяжки KEY1..KEY3 к GND.
+  pinMode(KEY1, MATRIX_ACTIVE_HIGH ? INPUT : INPUT_PULLUP);
+  pinMode(KEY2, MATRIX_ACTIVE_HIGH ? INPUT : INPUT_PULLUP);
+  pinMode(KEY3, MATRIX_ACTIVE_HIGH ? INPUT : INPUT_PULLUP);
   for (uint8_t i = 0; i < 6; i++) initKey(buttons[i], false);
 }
+
 uint8_t readButtons() {
   uint8_t state = 0;
-  pinMode(ROW1, OUTPUT); delayMicroseconds(200);
-  if (!digitalRead(KEY1)) state |= 1 << 0;
-  if (!digitalRead(KEY2)) state |= 1 << 1;
-  if (!digitalRead(KEY3)) state |= 1 << 2;
+  const uint8_t active = MATRIX_ACTIVE_HIGH ? HIGH : LOW;
+
+  // Первая тройка
+  digitalWrite(ROW1, active);
+  pinMode(ROW1, OUTPUT);
+  delayMicroseconds(200);
+  if (digitalRead(KEY1) == active) state |= 1 << 0;
+  if (digitalRead(KEY2) == active) state |= 1 << 1;
+  if (digitalRead(KEY3) == active) state |= 1 << 2;
   pinMode(ROW1, INPUT);
-  pinMode(ROW2, OUTPUT); delayMicroseconds(200);
-  if (!digitalRead(KEY1)) state |= 1 << 3;
-  if (!digitalRead(KEY2)) state |= 1 << 4;
-  if (!digitalRead(KEY3)) state |= 1 << 5;
+  digitalWrite(ROW1, LOW);
+
+  // Вторая тройка
+  digitalWrite(ROW2, active);
+  pinMode(ROW2, OUTPUT);
+  delayMicroseconds(200);
+  if (digitalRead(KEY1) == active) state |= 1 << 3;
+  if (digitalRead(KEY2) == active) state |= 1 << 4;
+  if (digitalRead(KEY3) == active) state |= 1 << 5;
   pinMode(ROW2, INPUT);
+  digitalWrite(ROW2, LOW);
+
   return state;
 }
 void updateButtons() {
