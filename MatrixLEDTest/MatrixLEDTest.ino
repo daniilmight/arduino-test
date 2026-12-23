@@ -1,51 +1,42 @@
-#define KEY_A 0
-#define KEY_B 1
-#define COL1  7
-#define COL2  8
-#define COL3  9
-#define LED   13
+#define ROW 1
+#define COL1 7
+#define COL2 8
+#define COL3 9
+#define LED 13
 
-void initButtons() {
+void setup() {
 #if defined(UCSR0B)
   UCSR0B = 0;
 #endif
 
-  pinMode(KEY_A, INPUT_PULLUP);
-  pinMode(KEY_B, INPUT_PULLUP);
-
-  pinMode(COL1, INPUT);
-  pinMode(COL2, INPUT);
-  pinMode(COL3, INPUT);
-
-  digitalWrite(COL1, LOW);
-  digitalWrite(COL2, LOW);
-  digitalWrite(COL3, LOW);
-}
-
-bool readPair(uint8_t pin) {
-  digitalWrite(pin, LOW);
-  pinMode(pin, OUTPUT);
-  delay(2);
-
-  bool pressed = (digitalRead(KEY_A) == LOW) ||
-                 (digitalRead(KEY_B) == LOW);
-
-  pinMode(pin, INPUT);
-  delay(2);
-
-  return pressed;
-}
-
-void setup() {
-  initButtons();
-  digitalWrite(LED, LOW);
+  // Проверка светодиода
+  digitalWrite(LED, HIGH);
   pinMode(LED, OUTPUT);
+  delay(1000);
+  digitalWrite(LED, LOW);
+
+  // D0 не используем
+  pinMode(0, INPUT);
+
+  pinMode(ROW, INPUT);
+  digitalWrite(ROW, LOW);
+
+  pinMode(COL1, INPUT_PULLUP);
+  pinMode(COL2, INPUT_PULLUP);
+  pinMode(COL3, INPUT_PULLUP);
 }
 
 void loop() {
-  bool pressed1 = readPair(COL1);
-  bool pressed2 = readPair(COL2);
-  bool pressed3 = readPair(COL3);
+  // Опрос кнопок 2, 4 и 6
+  digitalWrite(ROW, LOW);
+  pinMode(ROW, OUTPUT);
+  delay(2);
 
-  digitalWrite(LED, (pressed1 || pressed2 || pressed3) ? HIGH : LOW);
+  bool pressed = (digitalRead(COL1) == LOW) ||
+                 (digitalRead(COL2) == LOW) ||
+                 (digitalRead(COL3) == LOW);
+
+  pinMode(ROW, INPUT);
+  digitalWrite(LED, pressed ? HIGH : LOW);
+  delay(2);
 }
