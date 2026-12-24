@@ -1,7 +1,12 @@
 #include <Wire.h>
 
+#define ROW1 0
+#define ROW2 1
+#define COL1 7
+#define COL2 8
+
 constexpr uint8_t SLAVE_ADDR = 0x10;
-constexpr uint8_t DATA_SIZE = 7;
+constexpr uint8_t DATA_SIZE = 9;
 constexpr uint8_t ENC_COUNT = 4;
 constexpr uint8_t ENC_INIT = 127;
 constexpr int8_t ENC_STEP = 4;
@@ -22,8 +27,16 @@ Encoder enc[ENC_COUNT] = {
 };
 
 const int8_t transition[16] = {0,-1,1,0,1,0,0,-1,-1,0,0,1,0,1,-1,0};
-volatile uint8_t data[DATA_SIZE] = {0,127,127,127,127,0,0};
+volatile uint8_t data[DATA_SIZE] = {0,127,127,127,127,0,0,0,0};
 volatile uint8_t resetRequest = 0;
+volatile uint8_t scanRequest = 0;
+
+struct Button {
+  bool keyState, lastKeyState, longPress, keyReady;
+  uint32_t keyTimer, pressTimer;
+};
+
+Button buttons[4];
 
 // Считывание состояния энкодера
 uint8_t readState(uint8_t i) {
@@ -121,6 +134,127 @@ void updateKey(uint8_t i) {
   }
 }
 
+// Настройка четырёх кнопок матрицы
+void initButtons() {
+#if defined(UCSR0B)
+  UCSR0B = 0;
+#endif
+
+  pinMode(ROW1, INPUT);
+  digitalWrite(ROW1, LOW);
+
+  pinMode(ROW2, INPUT);
+  digitalWrite(ROW2, LOW);
+
+  pinMode(COL1, INPUT_PULLUP);
+  pinMode(COL2, INPUT_PULLUP);
+
+  // D9 пока не опрашивается
+  pinMode(9, INPUT);
+  digitalWrite(9, LOW);
+}
+
+// Обработка нажатия кнопки матрицы
+void updateButton(uint8_t i, bool state, uint32_t now) {
+  Button &b = buttons[i];
+  uint8_t mask = (1 << (3 - i));
+
+  if (state != b.lastKeyState) {
+    b.lastKeyState = state;
+    b.keyTimer = now;
+  }
+
+  if (!b.keyReady) {
+    if (!state && now - b.keyTimer >= KEY_DEBOUNCE) {
+      b.keyState = false;
+      b.longPress = false;
+      b.keyReady = true;
+    }
+    return;
+  }
+
+  if (now - b.keyTimer >= KEY_DEBOUNCE && state != b.keyState) {
+    b.keyState = state;
+
+    if (state) {
+      b.pressTimer = now;
+      b.longPress = false;
+    } else if (!b.longPress) {
+      if (b.keyTimer - b.pressTimer >= KEY_LONG_PRESS)
+        data[8] ^= mask;
+      else
+        data[7] ^= mask;
+    }
+  }
+
+  if (b.keyState && state && !b.longPress &&
+      now - b.pressTimer >= KEY_LONG_PRESS) {
+    data[8] ^= mask;
+    b.longPress = true;
+  }
+}
+
+// Динамический опрос без delay и остановки энкодеров
+void updateButtons() {
+  static uint8_t lastScan = 0;
+  static uint8_t phase = 0;
+  static uint8_t state = 0;
+  static uint32_t timer = 0;
+
+  uint32_t now = millis();
+
+  if (phase == 0) {
+    uint8_t request = scanRequest;
+    if (request == lastScan)
+      return;
+
+    lastScan = request;
+    state = 0;
+    phase = 1;
+    timer = now;
+    return;
+  }
+
+  // Дождаться завершения команды I2C
+  if (phase == 1) {
+    if (now - timer < 2)
+      return;
+
+    pinMode(ROW1, OUTPUT);
+  }
+  else {
+    if (now - timer < 10)
+      return;
+
+    if (phase == 2) {
+      // Кнопки 1 и 3
+      if (digitalRead(COL1) == LOW) state |= 0x08;
+      if (digitalRead(COL2) == LOW) state |= 0x02;
+      pinMode(ROW1, INPUT);
+    }
+    else if (phase == 3) {
+      pinMode(ROW2, OUTPUT);
+    }
+    else if (phase == 4) {
+      // Кнопки 2 и 4
+      if (digitalRead(COL1) == LOW) state |= 0x04;
+      if (digitalRead(COL2) == LOW) state |= 0x01;
+      pinMode(ROW2, INPUT);
+    }
+    else if (phase == 5) {
+      // Обе строки отключены перед передачей I2C
+      for (uint8_t i = 0; i < 4; i++)
+        updateButton(i, (state & (1 << (3 - i))) != 0, now);
+
+      phase = 0;
+      return;
+    }
+  }
+
+  phase++;
+  timer = now;
+}
+
 // Отправка пакета I2C
 void sendData() {
   uint8_t txData[DATA_SIZE];
@@ -134,8 +268,11 @@ void sendData() {
 // Приём команды сброса
 void receiveData(int count) {
   while (Wire.available()) {
-    if (Wire.read() == 0x01)
+    uint8_t cmd = Wire.read();
+    if (cmd == 0x01)
       resetRequest++;
+    else if (cmd == 0x02)
+      scanRequest++;
   }
 }
 
@@ -152,12 +289,15 @@ void resetData() {
 
   data[5] = 0;
   data[6] = 0;
+  data[7] = 0;
+  data[8] = 0;
 }
 
 void setup() {
   for (uint8_t i = 0; i < ENC_COUNT; i++)
     initEncoder(i);
 
+  initButtons();
   Wire.begin(SLAVE_ADDR);
   Wire.onRequest(sendData);
   Wire.onReceive(receiveData);
@@ -176,4 +316,6 @@ void loop() {
     updateEncoder(i);
     updateKey(i);
   }
+
+  updateButtons();
 }
