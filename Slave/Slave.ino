@@ -4,6 +4,7 @@
 #define ROW2 1
 #define COL1 7
 #define COL2 8
+#define MATRIX_LED 13
 
 constexpr uint8_t SLAVE_ADDR = 0x10;
 constexpr uint8_t DATA_SIZE = 9;
@@ -37,6 +38,7 @@ struct Button {
 };
 
 Button buttons[4];
+bool matrixLedEnabled = false;
 
 // Считывание состояния энкодера
 uint8_t readState(uint8_t i) {
@@ -154,6 +156,20 @@ void initButtons() {
   digitalWrite(9, LOW);
 }
 
+// Светодиод используется только если его вывод свободен
+void initMatrixLED() {
+  for (uint8_t i = 0; i < ENC_COUNT; i++) {
+    if (enc[i].S1 == MATRIX_LED ||
+        enc[i].S2 == MATRIX_LED ||
+        enc[i].KEY == MATRIX_LED)
+      return;
+  }
+
+  digitalWrite(MATRIX_LED, LOW);
+  pinMode(MATRIX_LED, OUTPUT);
+  matrixLedEnabled = true;
+}
+
 // Обработка нажатия кнопки матрицы
 void updateButton(uint8_t i, bool state, uint32_t now) {
   Button &b = buttons[i];
@@ -242,6 +258,10 @@ void updateButtons() {
       pinMode(ROW2, INPUT);
     }
     else if (phase == 5) {
+      // Индикация физического состояния кнопок
+      if (matrixLedEnabled)
+        digitalWrite(MATRIX_LED, state != 0 ? HIGH : LOW);
+
       // Обе строки отключены перед передачей I2C
       for (uint8_t i = 0; i < 4; i++)
         updateButton(i, (state & (1 << (3 - i))) != 0, now);
@@ -298,6 +318,7 @@ void setup() {
     initEncoder(i);
 
   initButtons();
+  initMatrixLED();
   Wire.begin(SLAVE_ADDR);
   Wire.onRequest(sendData);
   Wire.onReceive(receiveData);
