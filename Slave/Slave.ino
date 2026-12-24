@@ -4,6 +4,7 @@
 #define ROW2 1
 #define COL1 7
 #define COL2 8
+#define COL3 9
 #define MATRIX_LED 13
 
 constexpr uint8_t SLAVE_ADDR = 0x10;
@@ -24,7 +25,7 @@ struct Encoder {
 
 // Пример назначения выводов. Заменить на реальные выводы энкодеров.
 Encoder enc[ENC_COUNT] = {
-  {2, 3, 4}, {5, 6, 10}, {11, 12, 13}, {A0, A1, A2}
+  {2, 3, 4}, {5, 6, 10}, {11, 12, A3}, {A0, A1, A2}
 };
 
 const int8_t transition[16] = {0,-1,1,0,1,0,0,-1,-1,0,0,1,0,1,-1,0};
@@ -37,7 +38,8 @@ struct Button {
   uint32_t keyTimer, pressTimer;
 };
 
-Button buttons[4];
+constexpr uint8_t MATRIX_COUNT = 6;
+Button buttons[MATRIX_COUNT];
 bool matrixLedEnabled = false;
 
 // Считывание состояния энкодера
@@ -136,7 +138,7 @@ void updateKey(uint8_t i) {
   }
 }
 
-// Настройка четырёх кнопок матрицы
+// Настройка шести кнопок матрицы
 void initButtons() {
 #if defined(UCSR0B)
   UCSR0B = 0;
@@ -151,9 +153,7 @@ void initButtons() {
   pinMode(COL1, INPUT_PULLUP);
   pinMode(COL2, INPUT_PULLUP);
 
-  // D9 пока не опрашивается
-  pinMode(9, INPUT);
-  digitalWrite(9, LOW);
+  pinMode(COL3, INPUT_PULLUP);
 }
 
 // Светодиод используется только если его вывод свободен
@@ -173,7 +173,7 @@ void initMatrixLED() {
 // Обработка нажатия кнопки матрицы
 void updateButton(uint8_t i, bool state, uint32_t now) {
   Button &b = buttons[i];
-  uint8_t mask = (1 << (3 - i));
+  uint8_t mask = (1 << (MATRIX_COUNT - 1 - i));
 
   if (state != b.lastKeyState) {
     b.lastKeyState = state;
@@ -243,18 +243,20 @@ void updateButtons() {
       return;
 
     if (phase == 2) {
-      // Кнопки 1 и 3
-      if (digitalRead(COL1) == LOW) state |= 0x08;
-      if (digitalRead(COL2) == LOW) state |= 0x02;
+      // Кнопки 1, 3 и 5
+      if (digitalRead(COL1) == LOW) state |= 0x20;
+      if (digitalRead(COL2) == LOW) state |= 0x08;
+      if (digitalRead(COL3) == LOW) state |= 0x02;
       pinMode(ROW1, INPUT);
     }
     else if (phase == 3) {
       pinMode(ROW2, OUTPUT);
     }
     else if (phase == 4) {
-      // Кнопки 2 и 4
-      if (digitalRead(COL1) == LOW) state |= 0x04;
-      if (digitalRead(COL2) == LOW) state |= 0x01;
+      // Кнопки 2, 4 и 6
+      if (digitalRead(COL1) == LOW) state |= 0x10;
+      if (digitalRead(COL2) == LOW) state |= 0x04;
+      if (digitalRead(COL3) == LOW) state |= 0x01;
       pinMode(ROW2, INPUT);
     }
     else if (phase == 5) {
@@ -263,8 +265,8 @@ void updateButtons() {
         digitalWrite(MATRIX_LED, state != 0 ? HIGH : LOW);
 
       // Обе строки отключены перед передачей I2C
-      for (uint8_t i = 0; i < 4; i++)
-        updateButton(i, (state & (1 << (3 - i))) != 0, now);
+      for (uint8_t i = 0; i < MATRIX_COUNT; i++)
+        updateButton(i, (state & (1 << (MATRIX_COUNT - 1 - i))) != 0, now);
 
       phase = 0;
       return;
