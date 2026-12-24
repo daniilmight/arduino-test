@@ -1,7 +1,7 @@
 #include <Wire.h>
 
 constexpr uint8_t SLAVE_ADDR = 0x10;
-constexpr uint8_t DATA_SIZE = 7;
+constexpr uint8_t DATA_SIZE = 9;
 constexpr uint8_t ENC_INIT = 127;
 
 uint8_t data[DATA_SIZE];
@@ -38,6 +38,23 @@ bool requestData() {
   return true;
 }
 
+// Команда опроса матрицы
+bool scanSlave() {
+  Wire.beginTransmission(SLAVE_ADDR);
+  Wire.write((uint8_t)0x02);
+
+  uint8_t error = Wire.endTransmission();
+  if (error != 0) {
+    Serial.print("ошибка опроса: ");
+    Serial.println(error);
+    return false;
+  }
+
+  // Slave успевает опросить обе строки и отключить выходы
+  delay(55);
+  return true;
+}
+
 // Сброс значений
 void resetSlave() {
   Wire.beginTransmission(SLAVE_ADDR);
@@ -63,6 +80,10 @@ void printData() {
   printBits(data[5]);
   Serial.print(" | ");
   printBits(data[6]);
+  Serial.print(" | ");
+  printBits(data[7]);
+  Serial.print(" | ");
+  printBits(data[8]);
   Serial.println();
 }
 
@@ -70,8 +91,8 @@ void loop() {
   if (Serial.available() && Serial.read() == 'r')
     resetSlave();
 
-  if (requestData())
+  if (scanSlave() && requestData())
     printData();
 
-  delay(100);
+  delay(5);
 }
